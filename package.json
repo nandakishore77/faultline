@@ -1,0 +1,12 @@
+{
+  "name": "faultline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FaultLine - API Chaos, Race-Condition & Regression Reliability Platform (Phase 1 v1.0)",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:sandbox": "node services/sandbox/src/index.js",
+    "dev:orchestrator": "node services/orchestrator/src/index.js",
+    "dev:web": "npm --prefix apps/web run dev"
+  }
+}

@@ -1,0 +1,35 @@
+name: FaultLine PR Reliability Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  faultline-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Example: start your PR staging/preview API server in the background before running FaultLine
+      # - name: Start target API
+      #   run: npm ci && npm start &
+
+      - name: Run FaultLine Chaos Probes & Golden Trace Replay
+        env:
+          FAULTLINE_URL: ${{ secrets.FAULTLINE_URL }}
+          FAULTLINE_API_KEY: ${{ secrets.FAULTLINE_API_KEY }}
+          FAULTLINE_PROJECT_ID: ${{ secrets.FAULTLINE_PROJECT_ID }}
+          TARGET_BASE_URL: ${{ secrets.TARGET_BASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node packages/cli/bin/faultline-gate.mjs

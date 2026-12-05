@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: faultline-chaos-engine
+    runtime: docker
+    rootDir: services/chaos-engine
+    plan: free
+    healthCheckPath: /health
+
+  - type: web
+    name: faultline-sandbox
+    runtime: docker
+    rootDir: services/sandbox
+    plan: free
+    healthCheckPath: /api/health
+
+  - type: web
+    name: faultline-orchestrator
+    runtime: docker
+    rootDir: services/orchestrator
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_SHARED_SECRET
+        generateValue: true
+      - key: CHAOS_ENGINE_URL
+        fromService:
+          type: web
+          name: faultline-chaos-engine
+          property: host
+      - key: SANDBOX_PUBLIC_URL
+        fromService:
+          type: web
+          name: faultline-sandbox
+          property: host
+      - key: CLIENT_ORIGIN
+        sync: false
