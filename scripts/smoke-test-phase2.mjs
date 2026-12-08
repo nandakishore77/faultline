@@ -144,8 +144,19 @@ async function main() {
       body: JSON.stringify({ schemaMode: "v1.4" }),
     });
 
-    const checkoutTrace = tracesData.goldenTraces.find((t) => t.endpoint === "/api/user/checkout");
-    assert(checkoutTrace, "Expected seeded Checkout Golden Trace");
+    const recordRes = await fetch(`${ORCH_URL}/api/golden-traces/record-live`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": demoKey },
+      body: JSON.stringify({
+        projectId,
+        flowName: "Checkout Golden Flow",
+        method: "GET",
+        targetUrl: `${SANDBOX_URL}/api/user/checkout`,
+      }),
+    });
+    assert(recordRes.ok, "Failed to record v1.4 Golden Trace baseline");
+    const { goldenTrace: checkoutTrace } = await recordRes.json();
+    assert(checkoutTrace, "Expected recorded Checkout Golden Trace");
 
     const passReplay = await (
       await fetch(`${ORCH_URL}/api/golden-traces/${checkoutTrace._id}/replay`, {
@@ -174,6 +185,14 @@ async function main() {
       `Expected 2 drifts, got ${JSON.stringify(driftReplay)}`
     );
     console.log("4. Live TraceReplay (v2-drift) caught FIELD_RENAMED + TYPE_CHANGED");
+
+    // Ensure project OpenAPI endpoints carry correct probe types (e.g. payload_fuzzer for /orders/create)
+    const spec = await (await fetch(`${SANDBOX_URL}/openapi.json`)).json();
+    await fetch(`${ORCH_URL}/api/projects/${projectId}/import-openapi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": demoKey },
+      body: JSON.stringify({ spec }),
+    });
 
     // 4. Test @faultline/cli CI Gate (expects exit 1 when vulnerable/drifted, exit 0 when hardened + v1.4)
     await fetch(`${SANDBOX_URL}/api/sandbox/mode`, {
@@ -228,6 +247,13 @@ async function main() {
     });
     assert(passGateExit === 0, `Expected CI Gate CLI to exit 0 when hardened + v1.4, got ${passGateExit}`);
     console.log("6. faultline-gate CLI PASSED (exit code 0) when Hardened + v1.4");
+
+    // Restore MiniWallet project baseUrl to default 5050 so live UI works seamlessly
+    await fetch(`${ORCH_URL}/api/projects/${projectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-api-key": demoKey },
+      body: JSON.stringify({ baseUrl: "http://localhost:5050/api" }),
+    });
 
     // Reset sandbox checkout trace status back to PASS
     await fetch(`${ORCH_URL}/api/golden-traces/${checkoutTrace._id}/replay`, {

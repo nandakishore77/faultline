@@ -10,6 +10,23 @@ export function setStoredToken(token) {
   else localStorage.removeItem("faultline_token");
 }
 
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: options.signal || controller.signal });
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function request(url, options = {}) {
   const token = getStoredToken();
   const headers = {
@@ -20,23 +37,44 @@ async function request(url, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const resp = await fetch(url, { ...options, headers });
-  const text = await resp.text();
-  let data = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = { raw: text };
-  }
+  const method = (options.method || "GET").toUpperCase();
+  const maxAttempts = method === "GET" ? 2 : 1;
+  const timeoutMs = options.timeoutMs || 15000;
 
-  if (!resp.ok) {
-    const msg = data.error || data.message || `Request failed (${resp.status})`;
-    if (resp.status === 404 && url.includes(API_BASE)) {
-      throw new Error(`${msg} — restart "npm run dev" if you recently updated backend files.`);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let resp;
+    try {
+      resp = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
+    } catch (err) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      throw err;
     }
-    throw new Error(msg);
+
+    if (TRANSIENT_STATUSES.has(resp.status) && attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 350));
+      continue;
+    }
+
+    const text = await resp.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { raw: text };
+    }
+
+    if (!resp.ok) {
+      const msg = data.error || data.message || `Request failed (${resp.status})`;
+      if (resp.status === 404 && url.includes(API_BASE)) {
+        throw new Error(`${msg} — restart "npm run dev" if you recently updated backend files.`);
+      }
+      throw new Error(msg);
+    }
+    return data;
   }
-  return data;
 }
 
 export const api = {
@@ -78,7 +116,11 @@ export const api = {
     request(`${API_BASE}/api/runs${projectId ? `?projectId=${projectId}` : ""}`),
   getRun: (runId) => request(`${API_BASE}/api/runs/${runId}`),
   launchRun: (payload) =>
-    request(`${API_BASE}/api/runs/launch`, { method: "POST", body: JSON.stringify(payload) }),
+    request(`${API_BASE}/api/runs/launch`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      timeoutMs: 35000,
+    }),
   getGoldenTraces: (projectId) =>
     request(`${API_BASE}/api/golden-traces${projectId ? `?projectId=${projectId}` : ""}`),
   recordGoldenTrace: (payload) =>
@@ -100,14 +142,18 @@ export const api = {
     }),
   runCiGate: async (payload) => {
     const token = getStoredToken();
-    const resp = await fetch(`${API_BASE}/api/ci/gate`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/api/ci/gate`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      35000
+    );
     const text = await resp.text();
     let data = {};
     try {

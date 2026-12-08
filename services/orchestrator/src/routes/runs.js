@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { validateChaosTarget } from "../utils/guardrails.js";
 import { computeProjectHealth } from "../utils/healthScore.js";
 import { normalizeServiceUrl } from "../utils/urls.js";
+import { launchRunSchema, validateBody } from "../utils/validation.js";
 
 const router = express.Router();
 
@@ -62,20 +63,20 @@ router.get("/:id", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/launch", requireAuth, async (req, res, next) => {
+router.post("/launch", requireAuth, validateBody(launchRunSchema), async (req, res, next) => {
   const io = req.app.get("io");
   try {
     const {
       projectId,
-      method = "POST",
+      method,
       targetUrl,
-      headers = {},
+      headers,
       body = {},
-      probeType = "race_burst",
-      concurrency = 15,
-      windowMs = 5,
-      expectedRule = "max_one_success",
-    } = req.body || {};
+      probeType,
+      concurrency,
+      windowMs,
+      expectedRule,
+    } = req.body;
 
     const project = await Project.findOne({ _id: projectId, ownerId: req.user.sub });
     if (!project) {

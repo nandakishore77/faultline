@@ -62,7 +62,7 @@ app.post("/api/wallet/transfer", async (req, res, next) => {
       if (currentBalance === undefined) {
         return res.status(404).json({ error: "Sender wallet not found" });
       }
-      await delay(18);
+      await delay(50);
 
       if (currentBalance < amount) {
         return res.status(400).json({
@@ -234,7 +234,7 @@ app.post("/api/coupons/claim", async (req, res, next) => {
         return res.status(404).json({ error: "Coupon not found" });
       }
       const alreadyUsed = coupon.claimedBy.length >= coupon.maxClaims;
-      await delay(16);
+      await delay(50);
       if (alreadyUsed) {
         return res.status(409).json({ error: "Coupon already claimed" });
       }
@@ -368,6 +368,7 @@ app.get("/openapi.json", (_req, res) => {
       "/wallet/transfer": {
         post: {
           summary: "Transfer funds between wallets",
+          "x-faultline-probe": "race_burst",
           requestBody: {
             content: {
               "application/json": {
@@ -380,6 +381,7 @@ app.get("/openapi.json", (_req, res) => {
       "/orders/create": {
         post: {
           summary: "Create a new order",
+          "x-faultline-probe": "payload_fuzzer",
           requestBody: {
             content: {
               "application/json": {
@@ -392,6 +394,7 @@ app.get("/openapi.json", (_req, res) => {
       "/coupons/claim": {
         post: {
           summary: "Claim one-time promo coupon",
+          "x-faultline-probe": "race_burst",
           requestBody: {
             content: {
               "application/json": {
@@ -404,6 +407,7 @@ app.get("/openapi.json", (_req, res) => {
       "/users/profile": {
         get: {
           summary: "Fetch authenticated user profile",
+          "x-faultline-probe": "jwt_expiry",
         },
       },
     },

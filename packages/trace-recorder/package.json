@@ -4,6 +4,9 @@
   "description": "Zero-dependency Express middleware that captures live Golden Traces and JSON schemas for FaultLine TraceReplay & CI PR Gate.",
   "type": "module",
   "main": "./src/index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
   "exports": {
     ".": "./src/index.js"
   },

@@ -5,6 +5,7 @@ import { ChaosRun } from "../models/ChaosRun.js";
 import { requireAuth } from "../middleware/auth.js";
 import { isLocalhostUrl } from "../utils/guardrails.js";
 import { computeProjectHealth } from "../utils/healthScore.js";
+import { createProjectSchema, updateProjectSchema, validateBody } from "../utils/validation.js";
 
 const router = express.Router();
 
@@ -52,18 +53,10 @@ router.get("/", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/", requireAuth, async (req, res, next) => {
+router.post("/", requireAuth, validateBody(createProjectSchema), async (req, res, next) => {
   try {
-    const { name, baseUrl } = req.body || {};
-    if (!name || !baseUrl) {
-      return res.status(400).json({ error: "Project name and baseUrl are required" });
-    }
-    let parsed;
-    try {
-      parsed = new URL(baseUrl);
-    } catch {
-      return res.status(400).json({ error: "Invalid baseUrl" });
-    }
+    const { name, baseUrl } = req.body;
+    const parsed = new URL(baseUrl);
 
     const isLocal = isLocalhostUrl(parsed.toString());
     const project = await Project.create({
@@ -80,12 +73,12 @@ router.post("/", requireAuth, async (req, res, next) => {
   }
 });
 
-router.patch("/:id", requireAuth, async (req, res, next) => {
+router.patch("/:id", requireAuth, validateBody(updateProjectSchema), async (req, res, next) => {
   try {
     const project = await Project.findOne({ _id: req.params.id, ownerId: req.user.sub });
     if (!project) return res.status(404).json({ error: "Project not found" });
 
-    const { name, baseUrl } = req.body || {};
+    const { name, baseUrl } = req.body;
     if (name) project.name = name.trim();
     if (baseUrl) {
       const normalized = baseUrl.replace(/\/+$/, "");
@@ -166,12 +159,20 @@ router.post("/:id/import-openapi", requireAuth, async (req, res, next) => {
       for (const [httpMethod, op] of Object.entries(methods)) {
         const upper = httpMethod.toUpperCase();
         if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(upper)) continue;
+        const lowerPath = routePath.toLowerCase();
+        const inferredProbe =
+          op?.["x-faultline-probe"] ||
+          (upper === "GET"
+            ? "jwt_expiry"
+            : lowerPath.includes("order") || (lowerPath.includes("create") && !lowerPath.includes("pay"))
+            ? "payload_fuzzer"
+            : "race_burst");
         extracted.push({
           method: upper,
           path: routePath,
           summary: op?.summary || op?.operationId || `${upper} ${routePath}`,
           sampleBody: extractExampleBody(op),
-          defaultProbeType: upper === "GET" ? "jwt_expiry" : "race_burst",
+          defaultProbeType: inferredProbe,
         });
       }
     }

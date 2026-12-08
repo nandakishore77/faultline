@@ -4,15 +4,13 @@ import crypto from "node:crypto";
 import { User } from "../models/User.js";
 import { hashApiKey, requireAuth, signUserToken } from "../middleware/auth.js";
 import { seedDefaults } from "../utils/seed.js";
+import { loginSchema, registerSchema, validateBody } from "../utils/validation.js";
 
 const router = express.Router();
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", validateBody(registerSchema), async (req, res, next) => {
   try {
-    const { name, email, password } = req.body || {};
-    if (!name || !email || !password || password.length < 6) {
-      return res.status(400).json({ error: "Name, valid email, and password (>= 6 chars) are required" });
-    }
+    const { name, email, password } = req.body;
     const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) {
       return res.status(409).json({ error: "Email already registered" });
@@ -29,12 +27,9 @@ router.post("/register", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", validateBody(loginSchema), async (req, res, next) => {
   try {
-    const { email, password } = req.body || {};
-    if (!email || !password) {
-      return res.status(400).json({ error: "Email and password are required" });
-    }
+    const { email, password } = req.body;
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ error: "Invalid email or password" });

@@ -135,7 +135,7 @@ router.post("/gate", requireAuth, async (req, res, next) => {
             body: spec.body || {},
             probeType: spec.probeType || "race_burst",
             concurrency: guardrail.cappedConcurrency,
-            windowMs: 5,
+            windowMs: 0,
             expectedRule,
           }),
           signal: AbortSignal.timeout(25000),

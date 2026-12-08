@@ -4,6 +4,7 @@ import { Project } from "../models/Project.js";
 import { requireAuth } from "../middleware/auth.js";
 import { validateChaosTarget } from "../utils/guardrails.js";
 import { diffSchemas, extractSchemaFromValue } from "../utils/schemaDiff.js";
+import { recordLiveTraceSchema, validateBody } from "../utils/validation.js";
 
 const router = express.Router();
 
@@ -171,10 +172,9 @@ router.post("/ingest", requireAuth, async (req, res, next) => {
 /**
  * Record a Golden Trace directly by calling a live URL from FaultLine UI
  */
-router.post("/record-live", requireAuth, async (req, res, next) => {
+router.post("/record-live", requireAuth, validateBody(recordLiveTraceSchema), async (req, res, next) => {
   try {
-    const { projectId, flowName, method = "GET", targetUrl, headers = {}, body = {} } =
-      req.body || {};
+    const { projectId, flowName, method, targetUrl, headers, body = {} } = req.body;
     const project = await Project.findOne({ _id: projectId, ownerId: req.user.sub });
     if (!project) return res.status(404).json({ error: "Project not found" });
 

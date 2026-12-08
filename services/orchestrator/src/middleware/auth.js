@@ -2,7 +2,14 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "faultline_dev_secret_change_in_prod";
+const DEV_FALLBACK_SECRET = "faultline_dev_secret_change_in_prod";
+const JWT_SECRET = process.env.JWT_SECRET || DEV_FALLBACK_SECRET;
+
+export function assertProductionSecrets() {
+  if (process.env.NODE_ENV === "production" && JWT_SECRET === DEV_FALLBACK_SECRET) {
+    throw new Error("FATAL: JWT_SECRET must be explicitly configured in production");
+  }
+}
 
 export function hashApiKey(rawKey) {
   return crypto.createHash("sha256").update(String(rawKey)).digest("hex");
