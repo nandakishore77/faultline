@@ -27,14 +27,8 @@ services:
       - key: INTERNAL_SHARED_SECRET
         generateValue: true
       - key: CHAOS_ENGINE_URL
-        fromService:
-          type: web
-          name: faultline-chaos-engine
-          property: host
+        value: https://faultline-chaos-engine.onrender.com
       - key: SANDBOX_PUBLIC_URL
-        fromService:
-          type: web
-          name: faultline-sandbox
-          property: host
+        value: https://faultline-sandbox.onrender.com
       - key: CLIENT_ORIGIN
         sync: false
