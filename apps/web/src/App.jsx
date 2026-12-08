@@ -7,6 +7,8 @@ import OverviewDashboard from "./components/OverviewDashboard";
 import ChaosLab from "./components/ChaosLab";
 import WaterfallReport from "./components/WaterfallReport";
 import SandboxAndPhase2 from "./components/SandboxAndPhase2";
+import WorkflowChaos from "./components/WorkflowChaos";
+import AnalyticsAndScale from "./components/AnalyticsAndScale";
 import DomainAndSettings from "./components/DomainAndSettings";
 
 export default function App() {
@@ -160,6 +162,10 @@ export default function App() {
             onRunLaunched={handleRunCompleted}
           />
         )}
+
+        {activeTab === "workflows" && <WorkflowChaos project={activeProject} />}
+
+        {activeTab === "analytics" && <AnalyticsAndScale project={activeProject} />}
 
         {(activeTab === "verification" || activeTab === "settings") && (
           <DomainAndSettings

@@ -1,4 +1,5 @@
-import { Plus, ShieldCheck, ShieldAlert, ArrowRight, Activity } from "lucide-react";
+import { Plus, ShieldCheck, ShieldAlert, ArrowRight, Activity, FileDown } from "lucide-react";
+import { api } from "../api/client";
 
 const PROBE_LABELS = {
   race_burst: "Race Burst",
@@ -61,6 +62,15 @@ export default function OverviewDashboard({
                 VERIFY DOMAIN
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => project?._id && api.downloadAuditPdf(project._id, project.name)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer"
+          >
+            <FileDown className="w-4 h-4 text-rose-400" />
+            Export Audit PDF
           </button>
 
           <button

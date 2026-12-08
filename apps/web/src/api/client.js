@@ -166,6 +166,37 @@ export const api = {
     }
     return data;
   },
+  getWorkflows: (projectId) =>
+    request(`${API_BASE}/api/workflows${projectId ? `?projectId=${projectId}` : ""}`),
+  launchWorkflow: (payload) =>
+    request(`${API_BASE}/api/workflows/launch`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      timeoutMs: 35000,
+    }),
+  getAnomalies: (projectId) =>
+    request(`${API_BASE}/api/analytics/anomalies${projectId ? `?projectId=${projectId}` : ""}`),
+  getQueueStatus: () => request(`${API_BASE}/api/analytics/queue`),
+  downloadAuditPdf: async (projectId, projectName = "FaultLine") => {
+    const token = getStoredToken();
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/api/reports/${projectId}/audit.pdf`,
+      { headers: { Authorization: `Bearer ${token}` } },
+      20000
+    );
+    if (!resp.ok) {
+      throw new Error(`Audit PDF generation failed (${resp.status})`);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `FaultLine-Audit-${projectName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
 
   // Direct MiniWallet Demo Sandbox endpoints
   sandboxState: () => request(`${SANDBOX_BASE}/api/sandbox/state`, { skipAuth: true }),

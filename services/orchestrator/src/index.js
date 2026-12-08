@@ -11,9 +11,13 @@ import projectRoutes from "./routes/projects.js";
 import runRoutes from "./routes/runs.js";
 import goldenTraceRoutes from "./routes/goldenTraces.js";
 import ciRoutes from "./routes/ci.js";
+import workflowRoutes from "./routes/workflows.js";
+import analyticsRoutes from "./routes/analytics.js";
+import reportRoutes from "./routes/reports.js";
 import { seedDefaults } from "./utils/seed.js";
 import { assertProductionSecrets } from "./middleware/auth.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
+import { initChaosQueue } from "./queue/chaosQueue.js";
 
 const PORT = Number(process.env.PORT || 5000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -81,6 +85,9 @@ app.use("/api/runs/launch", probeLimiter);
 app.use("/api/runs", runRoutes);
 app.use("/api/golden-traces", goldenTraceRoutes);
 app.use("/api/ci", ciRoutes);
+app.use("/api/workflows", workflowRoutes);
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error("[Orchestrator Error]", err);
@@ -107,6 +114,9 @@ async function start() {
     console.error("MongoDB connection failed:", err.message);
     process.exit(1);
   }
+
+  const queueInfo = initChaosQueue(io);
+  console.log(`Chaos job queue initialized (mode=${queueInfo.mode})`);
 
   server.listen(PORT, HOST, () => {
     console.log(`FaultLine Orchestrator listening on http://${HOST}:${PORT}`);

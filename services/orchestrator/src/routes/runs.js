@@ -3,16 +3,12 @@ import { ChaosRun } from "../models/ChaosRun.js";
 import { Project } from "../models/Project.js";
 import { requireAuth } from "../middleware/auth.js";
 import { validateChaosTarget } from "../utils/guardrails.js";
-import { computeProjectHealth } from "../utils/healthScore.js";
 import { normalizeServiceUrl } from "../utils/urls.js";
 import { launchRunSchema, validateBody } from "../utils/validation.js";
+import { enqueueChaosProbeJob } from "../queue/chaosQueue.js";
 
 const router = express.Router();
 
-const CHAOS_ENGINE_URL = normalizeServiceUrl(
-  process.env.CHAOS_ENGINE_URL,
-  "http://127.0.0.1:8000"
-);
 const PORT = Number(process.env.PORT || 5000);
 const PUBLIC_SELF_URL = normalizeServiceUrl(
   process.env.RENDER_EXTERNAL_URL || process.env.ORCHESTRATOR_PUBLIC_URL,
@@ -118,68 +114,53 @@ router.post("/launch", requireAuth, validateBody(launchRunSchema), async (req, r
       }
     };
 
+    const job = await enqueueChaosProbeJob(
+      {
+        runMongoId: run._id.toString(),
+        projectId: project._id.toString(),
+        probePayload: {
+          runId: run._id.toString(),
+          runCode,
+          method: method.toUpperCase(),
+          url: targetUrl,
+          headers,
+          body,
+          probeType,
+          concurrency: guardrail.cappedConcurrency,
+          windowMs: Number(windowMs) || 5,
+          expectedRule,
+          callbackUrl: `${PUBLIC_SELF_URL}/api/internal/telemetry`,
+          internalSecret: INTERNAL_SHARED_SECRET,
+        },
+      },
+      io
+    );
+
     emitTelemetry(
-      `Express verified ${guardrail.isLocal ? "localhost" : "domain-verified"} target & dispatched ${runCode} to Python Engine`,
+      `Express verified ${guardrail.isLocal ? "localhost" : "domain-verified"} target & queued ${runCode} (${job.queueMode} job #${job.jobId})`,
       "info"
     );
 
-    const engineResp = await fetch(`${CHAOS_ENGINE_URL}/run-probe`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        runId: run._id.toString(),
-        runCode,
-        method: method.toUpperCase(),
-        url: targetUrl,
-        headers,
-        body,
-        probeType,
-        concurrency: guardrail.cappedConcurrency,
-        windowMs: Number(windowMs) || 5,
-        expectedRule,
-        callbackUrl: `${PUBLIC_SELF_URL}/api/internal/telemetry`,
-        internalSecret: INTERNAL_SHARED_SECRET,
-      }),
-      signal: AbortSignal.timeout(30000),
-    });
-
-    if (!engineResp.ok) {
-      const text = await engineResp.text();
-      run.status = "WARN";
-      run.diagnosis = `Python Chaos Engine returned HTTP ${engineResp.status}: ${text}`;
-      await run.save();
-      return res.status(502).json({ error: run.diagnosis, run });
-    }
-
-    const result = await engineResp.json();
-
-    run.status = result.status;
-    run.severity = result.severity;
-    run.summaryMetrics = result.summaryMetrics;
-    run.requestTraces = result.requestTraces;
-    run.expectedVsActual = result.expectedVsActual;
-    run.diagnosis = result.diagnosis;
-    run.fixPatterns = result.fixPatterns;
-    await run.save();
-
-    const recentRuns = await ChaosRun.find({ projectId: project._id })
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .lean();
-    const health = computeProjectHealth(recentRuns);
-    project.healthScore = health.healthScore;
-    await project.save();
-
-    if (io) {
-      io.emit("probe:complete", {
-        runId: run._id.toString(),
-        runCode,
-        status: run.status,
-        healthScore: project.healthScore,
+    if (req.query.async === "true") {
+      return res.status(202).json({
+        queued: true,
+        jobId: job.jobId,
+        queueMode: job.queueMode,
+        run,
       });
     }
 
-    return res.status(201).json({ run, projectHealth: health });
+    const result = await job.waitForResult();
+    if (result?.engineError) {
+      return res.status(502).json({ error: result.engineError, run: result.run });
+    }
+
+    return res.status(201).json({
+      jobId: job.jobId,
+      queueMode: job.queueMode,
+      run: result.run,
+      projectHealth: result.projectHealth,
+    });
   } catch (err) {
     next(err);
   }

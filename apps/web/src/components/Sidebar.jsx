@@ -4,6 +4,8 @@ import {
   BarChart3,
   FlaskConical,
   Clock,
+  GitBranch,
+  Cpu,
   ShieldCheck,
   Settings,
   LogOut,
@@ -15,6 +17,8 @@ const NAV_ITEMS = [
   { id: "waterfall", label: "Breakage Reports", icon: BarChart3 },
   { id: "sandbox", label: "Buggy Demo Sandbox", icon: FlaskConical },
   { id: "tracereplay", label: "TraceReplay (v2)", icon: Clock },
+  { id: "workflows", label: "Workflow Chaos (v3)", icon: GitBranch },
+  { id: "analytics", label: "AI Stats & Queue (v3)", icon: Cpu },
   { id: "verification", label: "Domain Verification", icon: ShieldCheck },
   { id: "settings", label: "Project Settings", icon: Settings },
 ];
@@ -34,7 +38,7 @@ export default function Sidebar({ activeTab, onSelectTab, user, projectCount, on
           <div className="text-xl font-extrabold tracking-tight text-white">
             FAULT<span className="text-indigo-400">LINE</span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">v2.0 · Reliability Studio</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">v3.0 · Distributed Studio</div>
         </div>
 
         <nav className="p-3 space-y-1">

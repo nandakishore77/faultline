@@ -48,6 +48,27 @@ export const recordLiveTraceSchema = z.object({
   body: z.any().optional(),
 });
 
+export const launchWorkflowSchema = z.object({
+  projectId: z.string().min(1, "projectId is required"),
+  name: z.string().trim().min(1, "Workflow name is required").max(120),
+  steps: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(80),
+        method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("POST"),
+        url: z.string().trim().url("Each step requires a valid URL"),
+        headers: z.record(z.string(), z.string()).default({}),
+        body: z.any().optional(),
+        faultInjection: z
+          .enum(["none", "drop_auth", "delay_ms", "duplicate_burst", "corrupt_field"])
+          .default("none"),
+        faultValue: z.coerce.number().int().min(1).max(5000).optional(),
+      })
+    )
+    .min(2, "Workflow requires at least 2 chained steps")
+    .max(10),
+});
+
 export function validateBody(schema) {
   return (req, res, next) => {
     const parsed = schema.safeParse(req.body || {});

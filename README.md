@@ -86,6 +86,9 @@ Open **`http://localhost:5173`** and click **One-Click Demo Login (Nanda Kishore
 | `POST /api/golden-traces/ingest`, `POST /api/golden-traces/record-live` | `Bearer` / `x-api-key` | Store baseline JSON response schema contracts |
 | `POST /api/golden-traces/:id/replay` | `Bearer` / `x-api-key` | Replay contract live and detect `FIELD_RENAMED`, `FIELD_REMOVED`, `TYPE_CHANGED` |
 | `POST /api/ci/gate` | `Bearer` / `x-api-key` | Execute Chaos Probes + Golden Trace Replay for PR merge gating |
+| `GET/POST /api/workflows`, `/api/workflows/launch` | `Bearer` / `x-api-key` | Run chained multi-step workflows with mid-flow chaos injection |
+| `GET /api/analytics/anomalies`, `/api/analytics/queue` | `Bearer` / `x-api-key` | Python `p50/p95/p99` Z-score anomaly stats & BullMQ/worker pool status |
+| `GET /api/reports/:projectId/audit.pdf` | `Bearer` / `x-api-key` | Download structured Compliance & Reliability Audit PDF (`pdfkit`) |
 
 ---
 
@@ -113,6 +116,14 @@ app.use(
 
 ### GitHub Actions PR Gate (`.github/workflows/faultline-gate.yml`)
 Set repository secrets `FAULTLINE_URL`, `FAULTLINE_API_KEY`, `FAULTLINE_PROJECT_ID`, and `TARGET_BASE_URL`. On every PR, `faultline-gate` runs Chaos Probes + Golden Trace Replay, posts a summary PR comment, and exits `1` if race bugs or contract drifts are found.
+
+---
+
+## Phase 3 Distributed Scale & AI Stats (v3.0)
+- **Redis / BullMQ Worker Queue:** Set `REDIS_URL` (or run `docker compose up`) to dispatch chaos jobs through BullMQ (`services/orchestrator/src/worker.js`) across multiple Python Chaos Engine replicas (`CHAOS_ENGINE_URLS`). Locally without Redis, FaultLine falls back seamlessly to an in-process concurrent worker pool.
+- **Docker Compose Multi-Worker Stack:** Run `docker compose up --build` using [docker-compose.yml](docker-compose.yml) to spin up MongoDB, Redis, 2 Python Chaos Engine replicas, BullMQ `queue-worker`, Orchestrator, Sandbox, and Nginx React Web UI.
+- **p95/p99 Statistical Anomaly Engine:** Uses Modified Z-scores (MAD), linear trend slopes, and error-rate jumps in [anomaly.py](services/chaos-engine/app/anomaly.py).
+- **Multi-Step Workflow Chaos & PDF Audit:** Chain dependent API calls with mid-flow fault injection (`drop_auth`, `delay_ms`, `duplicate_burst`, `corrupt_field`) and export binary compliance PDFs (`GET /api/reports/:projectId/audit.pdf`).
 
 ---
 

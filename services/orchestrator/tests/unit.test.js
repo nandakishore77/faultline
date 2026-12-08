@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { extractSchemaFromValue, diffSchemas } from "../src/utils/schemaDiff.js";
 import { validateChaosTarget, isLocalhostUrl } from "../src/utils/guardrails.js";
 import { computeProjectHealth } from "../src/utils/healthScore.js";
-import { launchRunSchema } from "../src/utils/validation.js";
+import { launchRunSchema, launchWorkflowSchema } from "../src/utils/validation.js";
+import { getChaosWorkerUrls, pickNextChaosWorker } from "../src/queue/chaosQueue.js";
 
 test("extractSchemaFromValue handles nested objects and arrays", () => {
   const schema = extractSchemaFromValue({
@@ -109,4 +110,35 @@ test("launchRunSchema rejects invalid URLs and out-of-range concurrency", () => 
     concurrency: 100,
   });
   assert.equal(bad.success, false);
+});
+
+test("launchWorkflowSchema enforces minimum 2 chained steps", () => {
+  const tooShort = launchWorkflowSchema.safeParse({
+    projectId: "abc",
+    name: "Single",
+    steps: [{ name: "One", method: "GET", url: "http://localhost:5050/api/health" }],
+  });
+  assert.equal(tooShort.success, false);
+
+  const valid = launchWorkflowSchema.safeParse({
+    projectId: "abc",
+    name: "Checkout Saga",
+    steps: [
+      { name: "Profile", method: "GET", url: "http://localhost:5050/api/users/profile" },
+      { name: "Transfer", method: "POST", url: "http://localhost:5050/api/wallet/transfer", faultInjection: "duplicate_burst", faultValue: 5 },
+    ],
+  });
+  assert.equal(valid.success, true);
+});
+
+test("pickNextChaosWorker round-robins across CHAOS_ENGINE_URLS", () => {
+  const prev = process.env.CHAOS_ENGINE_URLS;
+  process.env.CHAOS_ENGINE_URLS = "http://worker1:8000,http://worker2:8000";
+  const urls = getChaosWorkerUrls();
+  assert.deepEqual(urls, ["http://worker1:8000", "http://worker2:8000"]);
+  const first = pickNextChaosWorker();
+  const second = pickNextChaosWorker();
+  assert.notEqual(first, second);
+  if (prev === undefined) delete process.env.CHAOS_ENGINE_URLS;
+  else process.env.CHAOS_ENGINE_URLS = prev;
 });

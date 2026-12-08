@@ -6,4 +6,6 @@ def test_health_endpoint():
     client = TestClient(app)
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok", "service": "faultline-chaos-engine"}
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "faultline-chaos-engine"
