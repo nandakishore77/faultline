@@ -1,6 +1,17 @@
 # FaultLine — API Chaos, Race-Condition & Regression Reliability Platform
 
-FaultLine is a developer-infrastructure control center that detects **TOCTOU double-spend race conditions**, **unhandled 500 crashes under edge-case payloads**, **JWT/auth leaks**, **missing idempotency guards**, and **JSON schema contract drift** before code reaches production.
+[![FaultLine CI](https://github.com/nandakishore77/faultline/actions/workflows/ci.yml/badge.svg)](https://github.com/nandakishore77/faultline/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-indigo?style=flat&logo=vercel)](https://faultline-ashen.vercel.app)
+
+FaultLine is a developer-infrastructure control center that detects **TOCTOU double-spend race conditions**, **unhandled 500 crashes under edge-case payloads**, **JWT/auth leaks**, **missing idempotency guards**, **multi-step workflow partial commits**, and **JSON schema contract drift** before code reaches production.
+
+### Live Public Deployment
+- **Web Studio (Vercel):** https://faultline-ashen.vercel.app *(Click **One-Click Demo Login** — Render free-tier services may take ~30s to wake on the first request)*
+- **Orchestrator API (Render):** https://faultline-orchestrator-2nmy.onrender.com/api/health
+- **Chaos Engine (Render):** https://faultline-chaos-engine.onrender.com/health
+- **MiniWallet Target Sandbox (Render):** https://faultline-sandbox.onrender.com/api/health
+
+> **30-Second Recruiter Walkthrough:** Open the Live Demo → click **One-Click Demo Login (Nanda Kishore)** → open **Buggy Demo Sandbox** → run **1. Break Wallet (15x Race Attack)** to view the millisecond TOCTOU Waterfall & fix pattern → flip to **HARDENED MODE**, re-run, and export your **Compliance Audit PDF**.
 
 ---
 
@@ -9,7 +20,7 @@ FaultLine is a developer-infrastructure control center that detects **TOCTOU dou
 ```mermaid
 flowchart LR
   UI["React + Vite + Tailwind UI (:5173)"] -- "REST + Socket.io" --> Orch["Node.js + Express Orchestrator (:5000)"]
-  Orch -- "Job Spec (HTTP)" --> Chaos["Python FastAPI Chaos Engine (:8000)"]
+  Orch -- "BullMQ / Worker Pool" --> Chaos["Python FastAPI Chaos Engine (:8000)"]
   Chaos -- "Live Telemetry Webhook" --> Orch
   Orch -- "Mongoose + 30d TTL" --> DB[("MongoDB")]
   Chaos -- "asyncio.Barrier + httpx Bursts" --> Target["Target API / MiniWallet Sandbox (:5050)"]
@@ -21,9 +32,9 @@ flowchart LR
 
 | Path | Stack | Responsibility |
 | :--- | :--- | :--- |
-| `apps/web` | React 18, Vite, Tailwind v4, Socket.io | Overview Dashboard, Chaos Lab, Millisecond Waterfall, Buggy Demo Sandbox, TraceReplay v2, API Keys |
-| `services/orchestrator` | Node.js, Express, Mongoose, Zod, Helmet | Auth (`JWT` + SHA-256 `x-api-key`), SSRF & `.well-known` guardrails, rate limiting, Socket.io relay, TraceReplay & CI Gate |
-| `services/chaos-engine` | Python, FastAPI, `asyncio`, `httpx`, Pydantic | Microsecond race bursts (`asyncio.Barrier`), 12-vector payload fuzzer, JWT expiry probe, retry storm, root-cause analyzer |
+| `apps/web` | React 18, Vite, Tailwind v4, Socket.io | Overview Dashboard, Chaos Lab, Millisecond Waterfall, Demo Sandbox, TraceReplay v2, Workflow Chaos v3, AI Stats & Queue v3 |
+| `services/orchestrator` | Node.js, Express, Mongoose, BullMQ, PDFKit, Zod, Helmet | Auth (`JWT` + SHA-256 `x-api-key`), SSRF & `.well-known` guardrails, rate limiting, Socket.io relay, TraceReplay, CI Gate & PDF Audit |
+| `services/chaos-engine` | Python, FastAPI, `asyncio`, `httpx`, Pydantic | Microsecond race bursts (`asyncio.Barrier`), 12-vector payload fuzzer, JWT expiry probe, retry storm, workflow chaos & `p95/p99` Z-score anomaly engine |
 | `services/sandbox` | Node.js, Express | Built-in **MiniWallet Target API** (Vulnerable vs. Hardened + `v1.4` vs. `v2-drift` Checkout endpoint) |
 | `packages/trace-recorder` | Zero-dep ESM middleware | `@faultline/trace-recorder` passively captures 2xx JSON schemas into Golden Traces with PII redaction |
 | `packages/cli` | Zero-dep Node CLI | `@faultline/cli` (`faultline-gate`) runs Chaos Probes + TraceReplay in GitHub Actions PRs |
